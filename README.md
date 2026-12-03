@@ -16,7 +16,7 @@ Persönliche, mobile-first Web-App (PWA) zum Loggen von Krafttraining und Läufe
 - Lauf-Logging: Distanz, Dauer, Ø-/Max-Puls, Lauftyp – Pace, Effizienz und Pulszone live
 - Fortschritt pro Übung (e1RM nach Epley; bei Klimmzügen/Dips inkl. Körpergewicht), Laufübersicht (Wochen-km, Pace nach Typ, Pace bei Puls)
 - CSV-Export pro Tabelle + Plan als JSON
-- Login per Magic Link **oder 6-stelligem Code** (wichtig für die Home-Bildschirm-App auf dem iPhone)
+- Login mit E-Mail + Passwort (funktioniert in der Home-Bildschirm-App), Magic Link als Fallback im Browser
 
 ## Projektstruktur
 
@@ -29,7 +29,7 @@ lib/calc/           Reine Berechnungsfunktionen + Unit-Tests (e1RM, Pace, Plan-P
 lib/plan/           Plan-Format (types.ts), Standardplan (upperAB.ts), Laden/Speichern/Starten (store.ts)
 lib/supabase/       Supabase-Clients (Browser, Server, Middleware)
 supabase/migrations Datenbankschema inkl. RLS und Seed-Übungen
-supabase/templates  E-Mail-Template (Link + Code)
+supabase/templates  E-Mail-Template (nur lokal / mit eigenem SMTP)
 ```
 
 ---
@@ -59,8 +59,8 @@ npm install
 4. **Login-URLs:** **Authentication → URL Configuration**:
    - *Site URL*: erstmal `http://localhost:3000` (nach dem Deployment die Vercel-URL)
    - *Redirect URLs*: `http://localhost:3000/auth/callback` (später zusätzlich `https://<deine-app>.vercel.app/auth/callback`)
-5. **E-Mail-Template mit Code:** **Authentication → Emails → Templates** – bei **Magic Link** *und* **Confirm signup**: Betreff „Dein Login für Training“, Inhalt durch `supabase/templates/magic_link.html` ersetzen → Speichern.
-   Warum? Die Home-Bildschirm-App auf dem iPhone hat einen eigenen Speicher. Ein Link aus der Mail öffnet Safari, nicht die App – deshalb gibst du in der App den Code ein.
+5. **Deinen Nutzer anlegen:** **Authentication → Users → Add user → Create new user**: E-Mail + Passwort eingeben, **Auto Confirm User** anhaken → *Create user*. Damit meldest du dich in der App an (funktioniert auch in der Home-Bildschirm-App auf dem iPhone, ohne Mail).
+6. **Registrierung sperren:** **Authentication → Sign In / Providers → „Allow new users to sign up“ ausschalten** → Speichern. So kann sich niemand sonst anmelden. Zusätzlich schützt Row Level Security jede Zeile.
 
 ### 3. Env-Variablen lokal
 
@@ -76,11 +76,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-→ [http://localhost:3000](http://localhost:3000), E-Mail eingeben, Code eintippen. Beim ersten Login werden Einstellungen, Startübungen und der Upper-A/B-Plan angelegt.
-
-### 5. Nur du darfst rein
-
-Nach dem ersten Login: **Authentication → Sign In / Providers → „Allow new users to sign up“ ausschalten.** Zusätzlich schützt Row Level Security jede Zeile.
+→ [http://localhost:3000](http://localhost:3000), mit E-Mail und Passwort aus Schritt 2.5 anmelden. Beim ersten Login werden Einstellungen, Startübungen und der Upper-A/B-Plan angelegt.
 
 ### 6. Deployment auf Vercel
 
@@ -93,7 +89,7 @@ Jeder Push auf `main` deployt danach automatisch.
 
 ### 7. Aufs iPhone
 
-Vercel-URL in **Safari** öffnen → Teilen → **„Zum Home-Bildschirm“**. App starten → E-Mail → **Code** aus der Mail eintippen.
+Vercel-URL in **Safari** öffnen → Teilen → **„Zum Home-Bildschirm“**. App starten → mit E-Mail und Passwort anmelden (einmalig, danach bleibst du eingeloggt).
 
 ---
 

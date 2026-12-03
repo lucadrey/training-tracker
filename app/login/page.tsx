@@ -4,14 +4,36 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+/**
+ * Login with email + password (works inside the iOS home-screen app, no email
+ * needed). Magic link stays available as a fallback for the browser.
+ */
 export default function LoginPage() {
   const supabase = createClient();
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"password" | "link" | "sent">("password");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function loginWithPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) {
+      setError(
+        error.message.toLowerCase().includes("invalid")
+          ? "E-Mail oder Passwort falsch."
+          : error.message,
+      );
+      return;
+    }
+    router.replace("/");
+    router.refresh();
+  }
 
   async function sendLink(e: React.FormEvent) {
     e.preventDefault();
@@ -19,76 +41,76 @@ export default function LoginPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback`, shouldCreateUser: false },
     });
     setBusy(false);
     if (error) setError(error.message);
-    else setStep("code");
-  }
-
-  async function verifyCode(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: code.trim(),
-      type: "email",
-    });
-    setBusy(false);
-    if (error) setError("Code ungültig oder abgelaufen.");
-    else {
-      router.replace("/");
-      router.refresh();
-    }
+    else setMode("sent");
   }
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-4">
       <div>
         <h1 className="h1">Training</h1>
-        <p className="text-muted">Anmelden per E-Mail</p>
+        <p className="text-muted">Anmelden</p>
       </div>
 
-      {step === "email" ? (
+      {mode === "password" && (
+        <form onSubmit={loginWithPassword} className="flex flex-col gap-3">
+          <div>
+            <label className="label" htmlFor="email">E-Mail</label>
+            <input id="email" type="email" autoComplete="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Passwort</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              className="input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <button className="btn-primary" disabled={busy}>
+            {busy ? "Prüfe …" : "Anmelden"}
+          </button>
+          <button type="button" className="text-sm text-muted underline" onClick={() => setMode("link")}>
+            Passwort vergessen? Login-Link per Mail
+          </button>
+        </form>
+      )}
+
+      {mode === "link" && (
         <form onSubmit={sendLink} className="flex flex-col gap-3">
-          <label className="label" htmlFor="email">E-Mail</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            className="input"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <p className="text-sm text-muted">
+            Du bekommst einen Login-Link per Mail. Öffne ihn im Browser (Safari) – in der Home-Bildschirm-App funktioniert nur
+            der Passwort-Login.
+          </p>
+          <div>
+            <label className="label" htmlFor="email2">E-Mail</label>
+            <input id="email2" type="email" autoComplete="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
           <button className="btn-primary" disabled={busy}>
             {busy ? "Sende …" : "Login-Link senden"}
           </button>
+          <button type="button" className="btn-secondary" onClick={() => setMode("password")}>
+            Zurück zum Passwort
+          </button>
         </form>
-      ) : (
-        <form onSubmit={verifyCode} className="flex flex-col gap-3">
+      )}
+
+      {mode === "sent" && (
+        <div className="flex flex-col gap-3">
           <p className="text-sm text-muted">
-            E-Mail an <span className="text-fg">{email}</span> ist unterwegs. Entweder auf den Link
-            tippen – oder (in der Home-Bildschirm-App) den Code aus der Mail hier eingeben.
+            Mail an <span className="text-fg">{email}</span> ist unterwegs. Link antippen – danach kannst du unter
+            Einstellungen ein neues Passwort setzen.
           </p>
-          <label className="label" htmlFor="code">Code</label>
-          <input
-            id="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            className="input text-center text-2xl tracking-[0.4em]"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            maxLength={10}
-          />
-          <button className="btn-primary" disabled={busy || code.length < 6}>
-            {busy ? "Prüfe …" : "Anmelden"}
+          <button type="button" className="btn-secondary" onClick={() => setMode("password")}>
+            Zurück
           </button>
-          <button type="button" className="btn-secondary" onClick={() => setStep("email")}>
-            Andere E-Mail
-          </button>
-        </form>
+        </div>
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}

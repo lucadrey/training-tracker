@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/queries";
 import { SettingsForm } from "@/components/SettingsForm";
 import { LogoutButton } from "@/components/LogoutButton";
+import { ChangePassword } from "@/components/ChangePassword";
 import { EXPORT_TABLES } from "@/lib/export";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
 
       <section className="card flex flex-col gap-2">
         <p className="text-sm text-muted">Angemeldet als {user.email}</p>
+        <ChangePassword />
         <LogoutButton />
       </section>
     </div>
