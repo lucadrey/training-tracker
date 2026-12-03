@@ -96,6 +96,67 @@ export function ProgressChart({ data, unit, label }: { data: ProgressPoint[]; un
 
 // ---------------------------------------------------------------------------
 
+/** Stacked bars: working sets per category per week. */
+export function CategoryWeeksChart({
+  data,
+  categories,
+}: {
+  data: Record<string, string | number>[];
+  categories: { key: string; label: string }[];
+}) {
+  if (categories.length === 0) return <Empty text="Noch keine Sätze" />;
+  const colorOf = (i: number) => SERIES[i % SERIES.length];
+  return (
+    <>
+      <ResponsiveContainer width="100%" height={200}>
+        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }} barCategoryGap={4}>
+          {GRID}
+          <XAxis dataKey="week" tickFormatter={shortDate} {...AXIS} minTickGap={16} />
+          <YAxis {...AXIS} axisLine={false} width={44} allowDecimals={false} />
+          <Tooltip
+            cursor={{ fill: "rgba(255,255,255,0.05)" }}
+            content={({ active, payload }: TooltipContentProps<ValueType, NameType>) => {
+              const p = active && (payload?.[0]?.payload as Record<string, string | number> | undefined);
+              if (!p) return null;
+              const total = categories.reduce((n, c) => n + Number(p[c.key] ?? 0), 0);
+              return (
+                <TooltipBox
+                  title={`Woche ab ${shortDate(String(p.week))} · ${total} Sätze`}
+                  rows={categories
+                    .map((c, i) => ({ label: c.label, value: String(p[c.key] ?? 0), color: colorOf(i) }))
+                    .filter((r) => r.value !== "0")}
+                />
+              );
+            }}
+          />
+          {categories.map((c, i) => (
+            <Bar
+              key={c.key}
+              dataKey={c.key}
+              stackId="v"
+              fill={colorOf(i)}
+              stroke="#15181d"
+              strokeWidth={1}
+              radius={i === categories.length - 1 ? [4, 4, 0, 0] : 0}
+              isAnimationActive={false}
+            />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
+        {categories.map((c, i) => (
+          <span key={c.key} className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full" style={{ background: colorOf(i) }} />
+            {c.label}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
 export function WeeklyKmChart({ data }: { data: { week: string; km: number }[] }) {
   if (data.every((d) => d.km === 0)) return <Empty text="Noch keine Läufe" />;
   return (

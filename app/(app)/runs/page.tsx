@@ -47,7 +47,12 @@ export default async function RunsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="h1">Läufe</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="h1">Läufe</h1>
+        <Link href="/workout/new?type=run" className="btn-primary min-h-10 px-4 text-sm">
+          + Lauf
+        </Link>
+      </div>
 
       <section className="card">
         <h2 className="h2 mb-2">Wochenkilometer</h2>

@@ -7,8 +7,8 @@ const ITEMS = [
   { href: "/", label: "Start", icon: "⌂" },
   { href: "/plan", label: "Plan", icon: "☰" },
   { href: "/workout/new", label: "Neu", icon: "+", primary: true },
+  { href: "/analyse", label: "Analyse", icon: "▲" },
   { href: "/runs", label: "Läufe", icon: "↗" },
-  { href: "/exercises", label: "Übungen", icon: "◎" },
 ];
 
 export function BottomNav() {

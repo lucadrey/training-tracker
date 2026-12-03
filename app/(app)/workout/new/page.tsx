@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { WORKOUT_TYPE_ICON, WORKOUT_TYPE_LABEL } from "@/lib/labels";
@@ -14,6 +14,17 @@ export default function NewWorkoutPage() {
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState<WorkoutType | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const auto = useRef(false);
+
+  // /workout/new?type=run → create directly (quick entry from dashboard / runs page)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("type") as WorkoutType | null;
+    if (t && TYPES.includes(t) && !auto.current) {
+      auto.current = true;
+      void start(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function start(type: WorkoutType) {
     setBusy(type);

@@ -4,7 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { SET_COLUMNS, normalizeSet } from "@/lib/queries";
-import { EMPTY_SET, nextExerciseId, prefillNextSet, type ExerciseTargets, type SetTarget, type SetValues } from "@/lib/calc";
+import {
+  EMPTY_SET,
+  nextExerciseId,
+  prefillNextSet,
+  removePlanExercise,
+  setPlanSetCount,
+  swapPlanExercise,
+  type DayOverrides,
+  type ExerciseTargets,
+  type SetTarget,
+  type SetValues,
+} from "@/lib/calc";
+import { savePlan } from "@/lib/plan/store";
+import type { Plan } from "@/lib/plan/types";
+import { ExerciseSheet, type SheetResult } from "./ExerciseSheet";
 import type { Exercise, WorkoutSet } from "@/lib/types";
 import type { LoadType, PlanMode, PlanSet, Range, WarmupSet } from "@/lib/plan/types";
 import {
@@ -34,6 +48,11 @@ export interface PlanItem {
   /** plan set details for technique text (drop %, myo rounds …) by set index */
   planSets: PlanSet[];
   targets: ExerciseTargets;
+  /** struck for today */
+  skipped: boolean;
+  /** replaced by another exercise today */
+  swapped: boolean;
+  originalName: string;
 }
 
 interface Props {
@@ -41,6 +60,9 @@ interface Props {
   dayName: string;
   mode: PlanMode;
   modes: PlanMode[];
+  overrides: DayOverrides;
+  planId: string;
+  dayId: string;
   warmup: string[];
   items: PlanItem[];
   initialSets: WorkoutSet[];
@@ -94,7 +116,8 @@ export function PlanLogger(props: Props) {
     [sets],
   );
 
-  const firstOpen = items.find((i) => setsOf(i.exercise.id).length < i.targets.sets.length)?.key ?? items[0]?.key ?? null;
+  const firstOpen =
+    items.find((i) => !i.skipped && setsOf(i.exercise.id).length < i.targets.sets.length)?.key ?? items[0]?.key ?? null;
   const [active, setActive] = useState<string | null>(firstOpen);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<SetValues>(EMPTY_SET);
@@ -119,17 +142,53 @@ export function PlanLogger(props: Props) {
 
   const progress = useMemo(
     () =>
-      items.map((i) => ({
-        key: i.key,
-        superset: i.superset,
-        target: i.targets.sets.length,
-        done: setsOf(i.exercise.id).length,
-        optional: i.optional,
-      })),
+      items.map((i) => {
+        const done = setsOf(i.exercise.id).length;
+        // skipped exercises count as finished (no target)
+        return { key: i.key, superset: i.superset, target: i.skipped ? 0 : i.targets.sets.length, done, optional: i.optional };
+      }),
     [items, setsOf],
   );
   const totalTarget = progress.filter((p) => !p.optional).reduce((s, p) => s + p.target, 0);
   const totalDone = progress.filter((p) => !p.optional).reduce((s, p) => s + Math.min(p.done, p.target), 0);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const sheetItem = items.find((i) => i.key === sheet) ?? null;
+
+  async function applySheet(item: PlanItem, r: SheetResult) {
+    setError(null);
+    const ov: DayOverrides = structuredClone(props.overrides ?? {});
+    const skipped = new Set(ov.skipped ?? []);
+    if (r.skipped) skipped.add(item.key);
+    else skipped.delete(item.key);
+    ov.skipped = [...skipped];
+    if (r.setCount !== item.targets.sets.length) ov.setCounts = { ...(ov.setCounts ?? {}), [item.key]: r.setCount };
+    if (r.swap) ov.swaps = { ...(ov.swaps ?? {}), [item.key]: r.swap };
+
+    if (r.permanent) {
+      const { data, error } = await supabase.from("training_plans").select("plan").eq("id", props.planId).single();
+      if (error || !data) return setError(error?.message ?? "Plan nicht gefunden");
+      let plan = data.plan as Plan;
+      if (r.skipped) plan = removePlanExercise(plan, props.dayId, item.key);
+      else {
+        if (r.setCount !== item.targets.sets.length || ov.setCounts?.[item.key] != null)
+          plan = setPlanSetCount(plan, props.dayId, item.key, r.setCount);
+        if (r.swap) plan = swapPlanExercise(plan, props.dayId, item.key, r.swap);
+      }
+      const res = await savePlan(supabase, props.planId, plan);
+      if (res.error) return setError(res.error.message);
+      // the plan now carries the change itself – today's override for it is no longer needed
+      if (!r.skipped) {
+        if (ov.setCounts) delete ov.setCounts[item.key];
+        if (ov.swaps) delete ov.swaps[item.key];
+      }
+    }
+
+    const { error } = await supabase.from("workouts").update({ plan_overrides: ov }).eq("id", workoutId);
+    if (error) return setError(error.message);
+    setSheet(null);
+    if (active === item.key && r.skipped) setActive(nextExerciseId(progress.map((p) => (p.key === item.key ? { ...p, target: 0 } : p)), item.key));
+    router.refresh();
+  }
   const allDone = totalDone >= totalTarget && totalTarget > 0;
 
   async function saveSet() {
@@ -287,37 +346,47 @@ export function PlanLogger(props: Props) {
       {items.map((item, idx) => {
         const today = setsOf(item.exercise.id);
         const isActive = active === item.key;
-        const done = today.length >= item.targets.sets.length;
+        const done = !item.skipped && today.length >= item.targets.sets.length;
         const restText = formatRest(item.rest);
         return (
           <section
             key={item.key}
-            className={`card flex flex-col gap-2 ${isActive ? "border-accent/60" : ""} ${done && !isActive ? "opacity-70" : ""}`}
+            className={`card flex flex-col gap-2 ${isActive && !item.skipped ? "border-accent/60" : ""} ${(done && !isActive) || item.skipped ? "opacity-70" : ""}`}
           >
+            <div className="flex items-start gap-1">
             <button
-              className="flex items-start justify-between gap-2 text-left"
+              className="flex flex-1 items-start justify-between gap-2 text-left"
               onClick={() => {
+                if (item.skipped) return setSheet(item.key);
                 setActive(item.key);
                 setEditing(null);
               }}
             >
               <span>
-                <span className="text-lg font-semibold">
+                <span className={`text-lg font-semibold ${item.skipped ? "text-muted line-through" : ""}`}>
                   {idx + 1}. {item.exercise.name}
                 </span>
-                <span className="mt-0.5 flex flex-wrap gap-1">
+                <span className={`mt-0.5 flex flex-wrap gap-1 ${item.skipped ? "hidden" : ""}`}>
                   {item.superset && <Badge>Supersatz {item.superset}</Badge>}
                   {item.perSide && <Badge>pro Seite</Badge>}
                   {item.optional && <Badge>optional</Badge>}
                 </span>
               </span>
-              <span className={`shrink-0 text-sm tabular-nums ${done ? "text-accent" : "text-muted"}`}>
-                {done ? "✓ " : ""}
-                {Math.min(today.length, item.targets.sets.length)}/{item.targets.sets.length}
+              <span className={`shrink-0 pt-1 text-sm tabular-nums ${done ? "text-accent" : "text-muted"}`}>
+                {item.skipped ? "gestrichen" : `${done ? "✓ " : ""}${Math.min(today.length, item.targets.sets.length)}/${item.targets.sets.length}`}
               </span>
             </button>
+            <button
+              className="-mr-2 -mt-1 h-11 w-11 shrink-0 rounded-lg text-xl text-muted active:bg-surface-2"
+              aria-label={`${item.exercise.name} anpassen`}
+              onClick={() => setSheet(item.key)}
+            >
+              ⋯
+            </button>
+            </div>
+            {item.swapped && <p className="-mt-1 text-xs text-muted">heute statt „{item.originalName}“</p>}
 
-            {isActive && (
+            {!item.skipped && isActive && (
               <p className="text-xs text-muted">
                 {[
                   restText && `Pause ${restText}`,
@@ -330,7 +399,7 @@ export function PlanLogger(props: Props) {
               </p>
             )}
 
-            {isActive && item.warmupSets.length > 0 && (
+            {!item.skipped && isActive && item.warmupSets.length > 0 && (
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-xs text-muted">Aufwärmen:</span>
                 {item.warmupSets.map((w, i) => {
@@ -348,6 +417,7 @@ export function PlanLogger(props: Props) {
               </div>
             )}
 
+            {!item.skipped && (
             <ol className="flex flex-col gap-1">
               {item.targets.sets.map((t, i) => {
                 const logged = today[i];
@@ -400,8 +470,9 @@ export function PlanLogger(props: Props) {
                 </li>
               ))}
             </ol>
+            )}
 
-            {isActive && editor}
+            {!item.skipped && isActive && editor}
           </section>
         );
       })}
@@ -449,6 +520,22 @@ export function PlanLogger(props: Props) {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       {rest && <RestTimer seconds={rest.seconds} startedAt={rest.at} onDone={() => setRest(null)} />}
+
+      {sheetItem && (
+        <ExerciseSheet
+          key={sheetItem.key}
+          name={sheetItem.exercise.name}
+          originalName={sheetItem.originalName}
+          setCount={sheetItem.targets.sets.length}
+          skipped={sheetItem.skipped}
+          swapped={sheetItem.swapped}
+          exercises={props.allExercises.filter((e) => !e.archived)}
+          recentIds={props.recentIds}
+          excludeIds={items.map((i) => i.exercise.id)}
+          onApply={(r) => applySheet(sheetItem, r)}
+          onClose={() => setSheet(null)}
+        />
+      )}
 
       {picker && (
         <ExercisePicker

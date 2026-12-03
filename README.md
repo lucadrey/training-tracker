@@ -11,10 +11,13 @@ Persönliche, mobile-first Web-App (PWA) zum Loggen von Krafttraining und Läufe
   - Back-off-Sätze: % vom Top-Satz oder fester Abstand
   - Supersätze wechseln automatisch, Pausentimer, Aufwärmsätze zum Abhaken, Intensitätstechniken (Rest-Pause, Drop-Set, Myo-Reps, 21er …)
   - Modi: Normal · Deload · Wiedereinstieg Woche 1–3 (85 / 95 / 100 %, weniger Sätze), Hinweis wenn Deload fällig
+  - Im Training pro Übung **⋯**: Sätze ±, Übung tauschen oder streichen – nur heute oder dauerhaft im Plan
   - Plan in der App bearbeiten (Tage, Übungen, Sätze, Regeln) oder als **JSON** exportieren / einfügen
 - Freies Kraft-Logging: Übungssuche, große ± Stepper, Werte der letzten Einheit vorausgefüllt, optional RPE
 - Lauf-Logging: Distanz, Dauer, Ø-/Max-Puls, Lauftyp – Pace, Effizienz und Pulszone live
 - Fortschritt pro Übung (e1RM nach Epley; bei Klimmzügen/Dips inkl. Körpergewicht), Laufübersicht (Wochen-km, Pace nach Typ, Pace bei Puls)
+- **Analyse**-Reiter: Übung wählen → e1RM / Max. Gewicht / Volumen / Wdh. im Verlauf, Veränderung über 4 Wochen, Bestleistungen, Plateau-Hinweis; Sätze pro Woche nach Kategorie, Trainingsfrequenz
+- „🏃 Lauf eintragen“ auf der Startseite: Läufe manuell erfassen (Zeit, Distanz, Puls) – keine Health-Datenanbindung
 - CSV-Export pro Tabelle + Plan als JSON
 - Login mit E-Mail + Passwort (funktioniert in der Home-Bildschirm-App), Magic Link als Fallback im Browser
 
@@ -52,7 +55,7 @@ npm install
 ### 2. Supabase-Projekt anlegen
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) → **New project**. Name z. B. `training`, Region **Frankfurt (eu-central-1)**, Datenbank-Passwort generieren und sicher ablegen. ~1 min warten.
-2. **Schema einspielen:** Links **SQL Editor** → **New query** → Inhalt von `supabase/migrations/0001_init.sql` einfügen → **Run**. Danach **dasselbe mit `0002_training_plans.sql` und `0003_grants.sql`** (in dieser Reihenfolge). Jeweils sollte „Success“ erscheinen.
+2. **Schema einspielen:** Links **SQL Editor** → **New query** → Inhalt von `supabase/migrations/0001_init.sql` einfügen → **Run**. Danach **dasselbe mit `0002_training_plans.sql`, `0003_grants.sql` und `0004_plan_overrides.sql`** (in dieser Reihenfolge). Jeweils sollte „Success“ erscheinen.
 3. **Schlüssel kopieren:** **Project Settings → API** (bzw. „API Keys“):
    - *Project URL* → `NEXT_PUBLIC_SUPABASE_URL`
    - *anon / public* (bzw. *publishable*) Key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -121,6 +124,8 @@ Optional mit Docker komplett lokal: `npx supabase start` spielt die Migrationen 
 | `targetsForExercise` | Zielsätze eines Plan-Tags: Progression, Back-off, Wiedereinstieg, Deload |
 | `nextPlanDay`, `nextExerciseId` | Rotation der Trainingstage, Supersatz-Reihenfolge |
 | `deloadStatus` | Wochen seit dem letzten Deload |
+| `applyDayOverrides`, `removePlanExercise`, `setPlanSetCount`, `swapPlanExercise` | Anpassungen im Training (nur heute bzw. dauerhaft) |
+| `sessionValue`, `trend`, `personalRecords`, `isPlateau`, `weeklyCategoryRows` | Analyse-Reiter |
 | `validatePlan` | Prüft eingefügte JSON-Pläne, deutsche Fehlermeldungen |
 
 ## Roadmap

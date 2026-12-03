@@ -9,7 +9,7 @@ import { WorkoutMeta } from "@/components/workout/WorkoutMeta";
 import type { Workout } from "@/lib/types";
 import { PlanLogger, type PlanItem } from "@/components/workout/PlanLogger";
 import { getLastPlanSession } from "@/lib/plan/store";
-import { restRange, targetsForExercise } from "@/lib/calc";
+import { applyDayOverrides, restRange, targetsForExercise, type DayOverrides } from "@/lib/calc";
 import type { Plan, PlanMode } from "@/lib/plan/types";
 
 export const dynamic = "force-dynamic";
@@ -34,19 +34,28 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
   const run = runRes.data ? normalizeRun(runRes.data) : null;
 
   // --- plan workout: targets per exercise
-  let planView: { dayName: string; warmup: string[]; items: PlanItem[]; modes: PlanMode[] } | null = null;
+  let planView: {
+    dayName: string;
+    warmup: string[];
+    items: PlanItem[];
+    modes: PlanMode[];
+    overrides: DayOverrides;
+    planId: string;
+    dayId: string;
+  } | null = null;
   if (workout.type !== "run" && workout.plan_id && workout.plan_day_id) {
     const { data: planRow } = await supabase.from("training_plans").select("plan").eq("id", workout.plan_id).maybeSingle();
     const plan = planRow?.plan as Plan | undefined;
     const day = plan?.days.find((d) => d.id === workout.plan_day_id);
     if (plan && day) {
       const mode = workout.plan_mode ?? "normal";
-      const linked = day.exercises
-        .map((pe) => ({ pe, ex: exercises.find((e) => e.id === pe.exerciseId) }))
-        .filter((x): x is { pe: (typeof day.exercises)[number]; ex: (typeof exercises)[number] } => !!x.ex)
+      const overrides = (w.plan_overrides ?? {}) as DayOverrides;
+      const linked = applyDayOverrides(day.exercises, overrides)
+        .map((x) => ({ ...x, pe: x.ex, ex: exercises.find((e) => e.id === x.ex.exerciseId) }))
+        .filter((x): x is typeof x & { ex: (typeof exercises)[number] } => !!x.ex)
         .sort((a, b) => a.pe.order - b.pe.order);
       const items = await Promise.all(
-        linked.map(async ({ pe, ex }): Promise<PlanItem> => {
+        linked.map(async ({ pe, ex, skipped, swapped }): Promise<PlanItem> => {
           const last = await getLastPlanSession(supabase, plan, ex.id, id);
           return {
             key: pe.id,
@@ -61,11 +70,14 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
             warmupSets: pe.warmupSets ?? [],
             planSets: pe.sets,
             targets: targetsForExercise(pe, plan, mode, last),
+            skipped,
+            swapped,
+            originalName: day.exercises.find((o) => o.id === pe.id)?.name ?? pe.name,
           };
         }),
       );
       const modes: PlanMode[] = ["normal", "deload", ...(plan.reentryPhases ?? []).map((p) => `reentry_${p.week}` as PlanMode)];
-      planView = { dayName: day.name, warmup: day.warmup ?? [], items, modes };
+      planView = { dayName: day.name, warmup: day.warmup ?? [], items, modes, overrides, planId: workout.plan_id, dayId: day.id };
     }
   }
 
@@ -89,6 +101,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ id: st
           dayName={planView.dayName}
           mode={workout.plan_mode ?? "normal"}
           modes={planView.modes}
+          overrides={planView.overrides}
+          planId={planView.planId}
+          dayId={planView.dayId}
           warmup={planView.warmup}
           items={planView.items}
           initialSets={sets}

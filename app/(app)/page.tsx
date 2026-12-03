@@ -89,6 +89,10 @@ export default async function DashboardPage() {
         </Link>
       )}
 
+      <Link href="/workout/new?type=run" className="btn-secondary min-h-14">
+        🏃 Lauf eintragen
+      </Link>
+
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between">
           <h2 className="h2">Letzte Workouts</h2>

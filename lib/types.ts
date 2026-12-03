@@ -35,6 +35,7 @@ export interface Workout {
   plan_id: string | null;
   plan_day_id: string | null;
   plan_mode: PlanMode | null;
+  plan_overrides?: import("@/lib/calc").DayOverrides | null;
 }
 
 export interface WorkoutSet {
