@@ -52,7 +52,7 @@ npm install
 ### 2. Supabase-Projekt anlegen
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) → **New project**. Name z. B. `training`, Region **Frankfurt (eu-central-1)**, Datenbank-Passwort generieren und sicher ablegen. ~1 min warten.
-2. **Schema einspielen:** Links **SQL Editor** → **New query** → Inhalt von `supabase/migrations/0001_init.sql` einfügen → **Run**. Danach **dasselbe mit `0002_training_plans.sql`**. Jeweils sollte „Success“ erscheinen.
+2. **Schema einspielen:** Links **SQL Editor** → **New query** → Inhalt von `supabase/migrations/0001_init.sql` einfügen → **Run**. Danach **dasselbe mit `0002_training_plans.sql` und `0003_grants.sql`** (in dieser Reihenfolge). Jeweils sollte „Success“ erscheinen.
 3. **Schlüssel kopieren:** **Project Settings → API** (bzw. „API Keys“):
    - *Project URL* → `NEXT_PUBLIC_SUPABASE_URL`
    - *anon / public* (bzw. *publishable*) Key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
