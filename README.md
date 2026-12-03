@@ -1,36 +1,134 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Training & Health Tracker
 
-## Getting Started
+Persönliche, mobile-first Web-App (PWA) zum Loggen von Krafttraining und Läufen – mit Trainingsplan, automatischer Progression, Fortschrittsgraphen, Laufübersicht und CSV-Export.
 
-First, run the development server:
+**Stack:** Next.js 15 (App Router, TypeScript) · Tailwind CSS 4 · Recharts · Supabase (Postgres, Auth, RLS) · Vercel · Vitest
+
+## Features
+
+- **Trainingsplan** (Standard: Upper A/B): Ein Tipp auf „▶ Upper B starten“ legt das Workout an – alle Übungen mit **berechneten Zielgewichten**
+  - Double Progression: Top-Satz erreicht → +2,5 kg; alle Arbeitssätze am oberen Ende → +Steigerung
+  - Back-off-Sätze: % vom Top-Satz oder fester Abstand
+  - Supersätze wechseln automatisch, Pausentimer, Aufwärmsätze zum Abhaken, Intensitätstechniken (Rest-Pause, Drop-Set, Myo-Reps, 21er …)
+  - Modi: Normal · Deload · Wiedereinstieg Woche 1–3 (85 / 95 / 100 %, weniger Sätze), Hinweis wenn Deload fällig
+  - Plan in der App bearbeiten (Tage, Übungen, Sätze, Regeln) oder als **JSON** exportieren / einfügen
+- Freies Kraft-Logging: Übungssuche, große ± Stepper, Werte der letzten Einheit vorausgefüllt, optional RPE
+- Lauf-Logging: Distanz, Dauer, Ø-/Max-Puls, Lauftyp – Pace, Effizienz und Pulszone live
+- Fortschritt pro Übung (e1RM nach Epley; bei Klimmzügen/Dips inkl. Körpergewicht), Laufübersicht (Wochen-km, Pace nach Typ, Pace bei Puls)
+- CSV-Export pro Tabelle + Plan als JSON
+- Login per Magic Link **oder 6-stelligem Code** (wichtig für die Home-Bildschirm-App auf dem iPhone)
+
+## Projektstruktur
+
+```
+app/(app)/          Seiten mit Navigation (Start, Plan, Workout, Verlauf, Läufe, Übungen, Einstellungen)
+app/login, app/auth Login + Magic-Link-Callback
+app/api/export      CSV-/JSON-Export
+components/         UI (PlanLogger, PlanEditor, Stepper, Charts …)
+lib/calc/           Reine Berechnungsfunktionen + Unit-Tests (e1RM, Pace, Plan-Progression …)
+lib/plan/           Plan-Format (types.ts), Standardplan (upperAB.ts), Laden/Speichern/Starten (store.ts)
+lib/supabase/       Supabase-Clients (Browser, Server, Middleware)
+supabase/migrations Datenbankschema inkl. RLS und Seed-Übungen
+supabase/templates  E-Mail-Template (Link + Code)
+```
+
+---
+
+## Setup von null
+
+### 0. Voraussetzungen
+
+- [Node.js](https://nodejs.org) 20 oder neuer (`node -v` im Terminal prüfen)
+- Accounts (alle kostenlos): [GitHub](https://github.com), [Supabase](https://supabase.com), [Vercel](https://vercel.com) (mit GitHub anmelden)
+
+### 1. Code holen und installieren
+
+```bash
+git clone https://github.com/<dein-name>/training-tracker.git
+cd training-tracker
+npm install
+```
+
+### 2. Supabase-Projekt anlegen
+
+1. [supabase.com/dashboard](https://supabase.com/dashboard) → **New project**. Name z. B. `training`, Region **Frankfurt (eu-central-1)**, Datenbank-Passwort generieren und sicher ablegen. ~1 min warten.
+2. **Schema einspielen:** Links **SQL Editor** → **New query** → Inhalt von `supabase/migrations/0001_init.sql` einfügen → **Run**. Danach **dasselbe mit `0002_training_plans.sql`**. Jeweils sollte „Success“ erscheinen.
+3. **Schlüssel kopieren:** **Project Settings → API** (bzw. „API Keys“):
+   - *Project URL* → `NEXT_PUBLIC_SUPABASE_URL`
+   - *anon / public* (bzw. *publishable*) Key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+4. **Login-URLs:** **Authentication → URL Configuration**:
+   - *Site URL*: erstmal `http://localhost:3000` (nach dem Deployment die Vercel-URL)
+   - *Redirect URLs*: `http://localhost:3000/auth/callback` (später zusätzlich `https://<deine-app>.vercel.app/auth/callback`)
+5. **E-Mail-Template mit Code:** **Authentication → Emails → Templates** – bei **Magic Link** *und* **Confirm signup**: Betreff „Dein Login für Training“, Inhalt durch `supabase/templates/magic_link.html` ersetzen → Speichern.
+   Warum? Die Home-Bildschirm-App auf dem iPhone hat einen eigenen Speicher. Ein Link aus der Mail öffnet Safari, nicht die App – deshalb gibst du in der App den Code ein.
+
+### 3. Env-Variablen lokal
+
+```bash
+cp .env.example .env.local
+```
+
+`.env.local` öffnen und die beiden Werte aus Schritt 2.3 eintragen. Die Datei wird **nicht** committet.
+
+### 4. Starten
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+→ [http://localhost:3000](http://localhost:3000), E-Mail eingeben, Code eintippen. Beim ersten Login werden Einstellungen, Startübungen und der Upper-A/B-Plan angelegt.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 5. Nur du darfst rein
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Nach dem ersten Login: **Authentication → Sign In / Providers → „Allow new users to sign up“ ausschalten.** Zusätzlich schützt Row Level Security jede Zeile.
 
-## Learn More
+### 6. Deployment auf Vercel
 
-To learn more about Next.js, take a look at the following resources:
+1. Code auf GitHub pushen.
+2. [vercel.com/new](https://vercel.com/new) → GitHub-Repo importieren (Next.js wird erkannt).
+3. Unter **Environment Variables** die beiden Variablen aus `.env.local` eintragen → **Deploy**.
+4. Vercel-URL in Supabase eintragen: *Site URL* = diese URL, *Redirect URLs* + `https://…vercel.app/auth/callback`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Jeder Push auf `main` deployt danach automatisch.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 7. Aufs iPhone
 
-## Deploy on Vercel
+Vercel-URL in **Safari** öffnen → Teilen → **„Zum Home-Bildschirm“**. App starten → E-Mail → **Code** aus der Mail eintippen.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Trainingsplan anpassen
+
+- **In der App:** Reiter **Plan** → Tag antippen → Übungen, Sätze, Wdh.-Bereiche, Startgewichte, Supersätze (gleiche Bezeichnung = abwechselnd), Pausen, Techniken ändern → **Plan speichern**.
+- **Als JSON:** Plan → „Plan als JSON“ → *Aktuellen laden* zum Kopieren, oder einen neuen Plan einfügen → *Übernehmen* → speichern. Das Format steht in `lib/plan/types.ts`.
+- Gewichte im Plan sind **Startwerte**. Sobald es Verlauf gibt, rechnet die App mit deinen echten letzten Werten.
+- Wird eine Übung umbenannt, wird sie beim nächsten Start über den Namen neu zugeordnet (der Verlauf hängt am Übungsnamen).
+
+## Entwicklung
+
+```bash
+npm run dev      # Dev-Server
+npm test         # Unit-Tests
+npm run lint     # ESLint
+npm run build    # Produktions-Build
+```
+
+Optional mit Docker komplett lokal: `npx supabase start` spielt die Migrationen ein und nutzt das Mail-Template. Mails landen in Mailpit (http://127.0.0.1:54324). URL und `ANON_KEY` aus der Ausgabe in `.env.local` eintragen.
+
+## Berechnungen (`lib/calc/`)
+
+| Funktion | Logik |
+|---|---|
+| `e1rm`, `setE1rm` | Epley `w × (1 + reps/30)`, > 12 Wdh. als ungenau markiert; Körpergewicht + Zusatz bei Klimmzügen/Dips |
+| `pace`, `efficiency`, `hrZones` | s/km · m/min ÷ Ø-Puls · Z1–Z5 nach % HFmax |
+| `weeklyVolume`, `weeklyDistance` | Sätze pro Kategorie/Woche, km pro Woche |
+| `targetsForExercise` | Zielsätze eines Plan-Tags: Progression, Back-off, Wiedereinstieg, Deload |
+| `nextPlanDay`, `nextExerciseId` | Rotation der Trainingstage, Supersatz-Reihenfolge |
+| `deloadStatus` | Wochen seit dem letzten Deload |
+| `validatePlan` | Prüft eingefügte JSON-Pläne, deutsche Fehlermeldungen |
+
+## Roadmap
+
+- **Phase 2:** Helio Strap → Apple Health → iOS-Kurzbefehl → `/api/ingest/health` (Tabelle `daily_health` existiert), Health-Seite, Morgen-Ampel
+- **Phase 3:** HM-Prognose (Riegel + VDOT), 4×4-Auswertung (`run_intervals` existiert), regelbasierte Tipps
+- **Phase 4 (optional):** Wochenzusammenfassung per Claude-API

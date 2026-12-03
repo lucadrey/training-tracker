@@ -1,26 +1,75 @@
 @import "tailwindcss";
 
+@theme {
+  --color-bg: #0b0d10;
+  --color-surface: #15181d;
+  --color-surface-2: #1e2229;
+  --color-line: #2a2f37;
+  --color-fg: #e8eaed;
+  --color-muted: #9097a1;
+  --color-accent: #a3e635;
+  --color-accent-fg: #11150a;
+  --color-danger: #f87171;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* number inputs: hide spinners, steppers are our own */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* iOS zooms into inputs < 16px – keep all inputs at 16px+ */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-surface p-4;
+}
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-accent text-accent-fg;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-surface-2 text-fg;
+}
+@utility btn-danger {
+  @apply btn border border-danger/40 bg-danger/10 text-danger;
+}
+@utility input {
+  @apply min-h-12 w-full rounded-xl border border-line bg-surface-2 px-3 text-fg placeholder:text-muted focus:border-accent focus:outline-none;
+}
+@utility label {
+  @apply mb-1 block text-sm text-muted;
+}
+@utility h1 {
+  @apply text-2xl font-bold;
+}
+@utility h2 {
+  @apply text-lg font-semibold;
 }
